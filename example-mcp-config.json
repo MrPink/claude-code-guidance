@@ -1,0 +1,274 @@
+{
+  "$schema": "https://schemas.anthropic.com/claude-code/mcp-config.json",
+  "description": "Example MCP server configuration with security best practices",
+  
+  "servers": {
+    "secure-filesystem": {
+      "command": "npx",
+      "args": [
+        "-y", 
+        "@modelcontextprotocol/server-filesystem",
+        "/path/to/allowed/directory"
+      ],
+      "description": "Filesystem access restricted to specific directory",
+      "security": {
+        "readOnly": false,
+        "allowedExtensions": [".js", ".ts", ".json", ".md", ".txt", ".py"],
+        "deniedPaths": [
+          "node_modules",
+          ".env*",
+          "*.key",
+          "*.pem",
+          ".ssh",
+          ".aws"
+        ],
+        "maxFileSize": "10MB"
+      },
+      "env": {
+        "NODE_ENV": "${NODE_ENV:-development}",
+        "LOG_LEVEL": "info"
+      },
+      "timeout": 30000,
+      "disabled": false
+    },
+    
+    "restricted-git": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-git",
+        "--repository", ".",
+        "--branch-protection", "main,master,production"
+      ],
+      "description": "Git operations with branch protection",
+      "security": {
+        "allowedOperations": ["status", "diff", "log", "show"],
+        "deniedOperations": ["push --force", "reset --hard", "clean -fd"],
+        "requireConfirmation": ["push", "merge", "rebase"]
+      },
+      "env": {
+        "GIT_AUTHOR_NAME": "${GIT_AUTHOR_NAME}",
+        "GIT_AUTHOR_EMAIL": "${GIT_AUTHOR_EMAIL}"
+      },
+      "timeout": 60000,
+      "disabled": false
+    },
+    
+    "secure-database": {
+      "command": "node",
+      "args": ["/path/to/secure-db-mcp-server.js"],
+      "description": "Database server with connection pooling and query limits",
+      "security": {
+        "readOnly": true,
+        "allowedOperations": ["SELECT", "SHOW", "DESCRIBE"],
+        "deniedOperations": ["DROP", "DELETE", "UPDATE", "INSERT"],
+        "queryTimeout": 30000,
+        "maxConnections": 5
+      },
+      "env": {
+        "DATABASE_URL": "${DATABASE_URL}",
+        "DB_POOL_SIZE": "5",
+        "DB_TIMEOUT": "30000",
+        "SSL_MODE": "require"
+      },
+      "timeout": 45000,
+      "disabled": false
+    },
+    
+    "api-gateway": {
+      "command": "npx",
+      "args": ["-y", "@example/mcp-api-gateway"],
+      "description": "Secure API gateway with rate limiting and authentication",
+      "security": {
+        "rateLimit": {
+          "requests": 100,
+          "window": "15m"
+        },
+        "authentication": {
+          "required": true,
+          "methods": ["bearer", "api-key"]
+        },
+        "allowedDomains": [
+          "api.example.com",
+          "secure-api.internal.com"
+        ],
+        "deniedEndpoints": [
+          "/admin/*",
+          "/internal/*",
+          "/debug/*"
+        ]
+      },
+      "env": {
+        "API_BASE_URL": "${API_BASE_URL}",
+        "API_KEY": "${API_KEY}",
+        "RATE_LIMIT_REDIS_URL": "${REDIS_URL}",
+        "AUTH_TOKEN": "${AUTH_TOKEN}"
+      },
+      "timeout": 30000,
+      "disabled": false
+    },
+    
+    "monitoring-server": {
+      "command": "node",
+      "args": ["/path/to/monitoring-mcp-server.js"],
+      "description": "System monitoring with security events",
+      "security": {
+        "readOnly": true,
+        "allowedMetrics": [
+          "cpu_usage",
+          "memory_usage",
+          "disk_usage",
+          "network_io"
+        ],
+        "alertThresholds": {
+          "cpu": 80,
+          "memory": 85,
+          "disk": 90
+        }
+      },
+      "env": {
+        "MONITORING_ENDPOINT": "${MONITORING_ENDPOINT}",
+        "ALERT_WEBHOOK": "${ALERT_WEBHOOK}",
+        "METRICS_INTERVAL": "60"
+      },
+      "timeout": 15000,
+      "disabled": false
+    }
+  },
+  
+  "global": {
+    "security": {
+      "encryption": {
+        "enabled": true,
+        "algorithm": "AES-256-GCM",
+        "keyRotation": "24h"
+      },
+      "authentication": {
+        "required": true,
+        "tokenExpiry": "1h",
+        "refreshTokenExpiry": "7d"
+      },
+      "authorization": {
+        "rbac": true,
+        "defaultRole": "read-only",
+        "adminRole": "admin"
+      },
+      "audit": {
+        "enabled": true,
+        "logLevel": "info",
+        "logFile": "/var/log/mcp-audit.log",
+        "includePayloads": false
+      }
+    },
+    
+    "networking": {
+      "ssl": {
+        "enabled": true,
+        "certificatePath": "/etc/ssl/certs/mcp.crt",
+        "privateKeyPath": "/etc/ssl/private/mcp.key",
+        "protocols": ["TLSv1.2", "TLSv1.3"]
+      },
+      "firewall": {
+        "allowedIPs": [
+          "127.0.0.1",
+          "::1",
+          "10.0.0.0/8",
+          "192.168.0.0/16"
+        ],
+        "deniedIPs": [
+          "0.0.0.0/0"
+        ],
+        "allowedPorts": [8080, 8443, 9090]
+      }
+    },
+    
+    "performance": {
+      "maxConcurrentConnections": 10,
+      "connectionTimeout": 30000,
+      "requestTimeout": 60000,
+      "maxRequestSize": "10MB",
+      "compressionEnabled": true
+    },
+    
+    "monitoring": {
+      "healthCheck": {
+        "enabled": true,
+        "interval": "30s",
+        "endpoint": "/health"
+      },
+      "metrics": {
+        "enabled": true,
+        "endpoint": "/metrics",
+        "format": "prometheus"
+      },
+      "logging": {
+        "level": "info",
+        "format": "json",
+        "outputs": ["stdout", "file"],
+        "file": "/var/log/mcp-servers.log",
+        "rotation": {
+          "maxSize": "100MB",
+          "maxFiles": 10
+        }
+      }
+    }
+  },
+  
+  "environments": {
+    "development": {
+      "security": {
+        "strictMode": false,
+        "debugMode": true
+      },
+      "logging": {
+        "level": "debug"
+      }
+    },
+    
+    "staging": {
+      "security": {
+        "strictMode": true,
+        "debugMode": false
+      },
+      "logging": {
+        "level": "info"
+      }
+    },
+    
+    "production": {
+      "security": {
+        "strictMode": true,
+        "debugMode": false,
+        "additionalValidation": true
+      },
+      "logging": {
+        "level": "warn"
+      },
+      "performance": {
+        "maxConcurrentConnections": 50,
+        "caching": {
+          "enabled": true,
+          "ttl": "5m"
+        }
+      }
+    }
+  },
+  
+  "compliance": {
+    "gdpr": {
+      "enabled": true,
+      "dataRetention": "30d",
+      "anonymization": true
+    },
+    "hipaa": {
+      "enabled": false,
+      "encryption": "required",
+      "auditLog": "detailed"
+    },
+    "sox": {
+      "enabled": false,
+      "controlFramework": "COSO",
+      "reviewPeriod": "quarterly"
+    }
+  }
+}

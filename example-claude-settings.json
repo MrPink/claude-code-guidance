@@ -1,0 +1,221 @@
+{
+  "$schema": "https://schemas.anthropic.com/claude-code/settings.json",
+  "description": "Example Claude Code settings with security best practices",
+  
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/project/root"],
+      "description": "File system access limited to project directory",
+      "disabled": false,
+      "env": {
+        "READ_ONLY": "false"
+      }
+    },
+    "git": {
+      "command": "npx", 
+      "args": ["-y", "@modelcontextprotocol/server-git", "--repository", "."],
+      "description": "Git operations for current repository only",
+      "disabled": false
+    },
+    "database": {
+      "command": "npx",
+      "args": ["-y", "@example/mcp-database-server"],
+      "description": "Database access with read-only permissions",
+      "disabled": false,
+      "env": {
+        "DATABASE_URL": "${DATABASE_URL}",
+        "DB_READ_ONLY": "true",
+        "CONNECTION_TIMEOUT": "5000"
+      }
+    },
+    "api-client": {
+      "command": "npx",
+      "args": ["-y", "@example/mcp-api-client"],
+      "description": "External API client with rate limiting",
+      "disabled": false,
+      "env": {
+        "API_BASE_URL": "${API_BASE_URL}",
+        "API_KEY": "${API_KEY}",
+        "RATE_LIMIT": "100",
+        "TIMEOUT": "10000"
+      }
+    }
+  },
+  
+  "rules": [
+    {
+      "description": "Always ask before file modifications",
+      "for": ["write", "edit", "delete"],
+      "ask": true
+    },
+    {
+      "description": "Always ask before network operations",
+      "for": ["http", "fetch", "request"],
+      "ask": true
+    },
+    {
+      "description": "Always ask before system commands",
+      "for": ["bash", "shell", "exec"],
+      "ask": true
+    },
+    {
+      "description": "Always ask before git operations",
+      "for": ["git_commit", "git_push", "git_pull"],
+      "ask": true
+    }
+  ],
+  
+  "security": {
+    "allowedPaths": [
+      "/path/to/project/root",
+      "/tmp/claude-code-temp"
+    ],
+    "deniedPaths": [
+      "/etc",
+      "/usr/bin",
+      "/System",
+      "~/.ssh",
+      "~/.aws",
+      "~/.config"
+    ],
+    "allowedCommands": [
+      "npm",
+      "node",
+      "git",
+      "python3",
+      "pip",
+      "cargo",
+      "rustc"
+    ],
+    "deniedCommands": [
+      "sudo",
+      "su",
+      "chmod",
+      "chown",
+      "rm -rf",
+      "dd"
+    ],
+    "environmentVariables": {
+      "allowed": [
+        "NODE_ENV",
+        "PORT",
+        "DATABASE_URL",
+        "API_KEY",
+        "JWT_SECRET"
+      ],
+      "denied": [
+        "AWS_SECRET_ACCESS_KEY",
+        "SSH_PRIVATE_KEY",
+        "PASSWORD"
+      ]
+    }
+  },
+  
+  "development": {
+    "linting": {
+      "enabled": true,
+      "commands": {
+        "javascript": "npx eslint",
+        "typescript": "npx eslint --ext .ts,.tsx",
+        "python": "flake8",
+        "rust": "cargo clippy"
+      }
+    },
+    "testing": {
+      "enabled": true,
+      "commands": {
+        "unit": "npm test",
+        "integration": "npm run test:integration",
+        "security": "npm audit && npm run test:security",
+        "coverage": "npm run test:coverage"
+      }
+    },
+    "formatting": {
+      "enabled": true,
+      "commands": {
+        "javascript": "npx prettier --write",
+        "typescript": "npx prettier --write",
+        "python": "black",
+        "rust": "cargo fmt"
+      }
+    }
+  },
+  
+  "monitoring": {
+    "logging": {
+      "enabled": true,
+      "level": "info",
+      "file": "/tmp/claude-code.log",
+      "maxSize": "10MB",
+      "rotateFiles": 5
+    },
+    "metrics": {
+      "enabled": true,
+      "endpoint": "http://localhost:9090/metrics"
+    }
+  },
+  
+  "hooks": {
+    "pre-commit": {
+      "enabled": true,
+      "commands": [
+        "npm run lint",
+        "npm run test",
+        "npm audit"
+      ]
+    },
+    "post-commit": {
+      "enabled": true,
+      "commands": [
+        "echo 'Changes committed successfully'"
+      ]
+    }
+  },
+  
+  "notifications": {
+    "securityAlerts": {
+      "enabled": true,
+      "webhook": "${SECURITY_WEBHOOK_URL}",
+      "events": [
+        "unauthorized_access",
+        "sensitive_data_exposure",
+        "security_violation"
+      ]
+    },
+    "buildStatus": {
+      "enabled": false,
+      "webhook": "${BUILD_WEBHOOK_URL}"
+    }
+  },
+  
+  "limits": {
+    "maxFileSize": "50MB",
+    "maxFiles": 1000,
+    "maxExecutionTime": "300s",
+    "maxMemoryUsage": "1GB"
+  },
+  
+  "backup": {
+    "enabled": true,
+    "interval": "1h",
+    "retention": "7d",
+    "location": "/backups/claude-code"
+  },
+  
+  "customCommands": {
+    "security-scan": {
+      "command": "npm audit && snyk test",
+      "description": "Run comprehensive security scan"
+    },
+    "setup-dev": {
+      "command": "npm install && npm run build && npm run test",
+      "description": "Complete development environment setup"
+    },
+    "deploy-staging": {
+      "command": "npm run build && npm run deploy:staging",
+      "description": "Deploy to staging environment",
+      "requireConfirmation": true
+    }
+  }
+}
